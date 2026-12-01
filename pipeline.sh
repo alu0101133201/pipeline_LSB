@@ -1087,7 +1087,7 @@ if [ -f $astroimadone ]; then
   echo -e "\n\tImages are already astrometrized\n"
 else
   #LBT frames are already astrometrized, so we will take advantage of that info
-  if [ "$telescope" == "LBT" ] || [ "$telescope" == "OSIRIS" ]; then
+  if [ "$telescope" == "LBT_ok" ] || [ "$telescope" == "OSIRIS_ok" ]; then
     cp $framesForCommonReductionDir/*.fits $astroimadir/
   elif [ "$telescope" == "PAUCam" ]; then
     ###If frames are for Paucam, they are astrometrized, but there are windows of read-out, so we are gonna stitch them prior to scamp
@@ -1180,7 +1180,18 @@ else
         astfits $i --copy=0 --primaryimghdu -o $out
         for h in $(seq 1 $num_ccd); do
           im_layer=$astroimadir_layer/layer"$h"_"$base"
-          astfits $im_layer --copy=1 -o $out
+          ##We check if the layer exists, if not we do the following:
+          # - If previousAstrometry is True, we copy the layer from the original image
+          # - If previousAstrometry is False, we exit with an error message
+          if [ -f $im_layer ]; then
+            astfits $im_layer --copy=1 -o $out
+          elif [ "$previousAstrometry" == "True" ]; then
+            astfits $i --copy=$h -o $out
+            echo "Warning: Layer $h for frame $base was not found in the astrometry layer directory, so astrometry was copied from the original image"
+          else
+            echo "Error: Layer $h for frame $base was not found in the astrometry layer directory, and previous astrometry is not available. Exiting."
+            exit 1
+          fi
         done
     done
   fi
